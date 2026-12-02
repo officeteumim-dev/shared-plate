@@ -1119,10 +1119,15 @@
       <h2>${e ? (e.startedAt ? 'Timer running' : 'Edit time') : 'Log time'}</h2>
       <div class="field"><span>Who did the work</span><div class="seg" id="hrs-form-who">${memberIds().map(u => `<button type="button" data-uid="${esc(u)}" aria-pressed="${u === who}">${esc(personName(u))}</button>`).join('')}</div></div>
       <label class="field"><span>Client</span><select name="client" required>${opts.map(c => `<option value="${esc(c.id)}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-      <div class="day-time"><label class="field"><span>Date</span><input type="date" name="date" required value="${esc(e ? e.date : todayYmd())}"></label>
-        ${e && e.startedAt ? `<div class="field"><span>So far</span><output class="hrs-so-far">${Hr.fmtDuration(Hr.minutesOf(e, now()))}</output></div>`
-          : `<label class="field"><span>Time</span><input type="text" name="dur" inputmode="decimal" required placeholder="1:30 or 1.5" value="${e ? esc(Hr.fmtDuration(e.minutes)) : ''}" aria-describedby="dur-tip"></label>`}</div>
-      ${e && e.startedAt ? '' : '<p class="muted small" id="dur-tip">Hours and minutes (1:30), decimal hours (1.5), or 45m.</p>'}
+      <label class="field"><span>Date</span><input type="date" name="date" class="hrs-date" required value="${esc(e ? e.date : todayYmd())}"></label>
+      ${e && e.startedAt ? `<div class="field"><span>So far</span><output class="hrs-so-far">${Hr.fmtDuration(Hr.minutesOf(e, now()))}</output></div>`
+        : `<fieldset class="field hrs-dur-field"><legend>Time worked</legend>
+          <div class="hrs-hm">
+            <label><input type="number" name="h" inputmode="numeric" pattern="[0-9]*" min="0" max="24" step="1" placeholder="0" value="${e ? Math.floor(e.minutes / 60) || '' : ''}" aria-label="Hours"><span>hours</span></label>
+            <label><input type="number" name="m" inputmode="numeric" pattern="[0-9]*" min="0" max="1440" step="1" placeholder="0" value="${e ? e.minutes % 60 || '' : ''}" aria-label="Minutes"><span>minutes</span></label>
+          </div>
+          <div class="hrs-quick" aria-label="Quick lengths">${[15, 30, 45, 60, 90, 120].map(q => `<button type="button" class="cat-chip" data-q="${q}">${Hr.fmtDuration(q)}</button>`).join('')}</div>
+          <p class="err" id="dur-err" hidden></p></fieldset>`}
       <label class="field"><span>What was done (optional)</span><input type="text" name="note" maxlength="300" value="${esc(e ? e.note || '' : '')}" placeholder="e.g. Website fixes"></label>
       <div class="actions"><button class="btn block" type="submit">${e && e.startedAt ? 'Save' : e ? 'Save' : 'Log it'}</button>
         ${e && e.startedAt ? `<button type="button" class="btn quiet" data-act="hrs-stop" data-id="${esc(e.id)}">Stop timer</button>` : ''}
@@ -1132,13 +1137,27 @@
         const b = ev.target.closest('[data-uid]'); if (!b) return; who = b.dataset.uid;
         sheet.querySelectorAll('#hrs-form-who [data-uid]').forEach(o => o.setAttribute('aria-pressed', o === b));
       };
+      // Quick lengths fill the hours and minutes; typing 75 minutes is fine too (it's 1h 15m).
+      const quick = sheet.querySelector('.hrs-quick');
+      if (quick) quick.onclick = ev => {
+        const b = ev.target.closest('[data-q]'); if (!b) return;
+        const q = +b.dataset.q; form.h.value = Math.floor(q / 60) || ''; form.m.value = q % 60 || '';
+        quick.querySelectorAll('[data-q]').forEach(o => o.setAttribute('aria-pressed', o === b));
+        sheet.querySelector('#dur-err').hidden = true;
+      };
+      if (form.h) [form.h, form.m].forEach(i => i.addEventListener('input', () => { quick.querySelectorAll('[data-q]').forEach(o => o.removeAttribute('aria-pressed')); sheet.querySelector('#dur-err').hidden = true; }));
+      if (!e && form.h) setTimeout(() => form.m.focus(), 50);
       form.onsubmit = ev => {
         ev.preventDefault();
         const data = { client: form.client.value, who, date: form.date.value, note: form.note.value.trim().slice(0, 300), updatedAt: 'NOW' };
         if (!data.client || !/^\d{4}-\d{2}-\d{2}$/.test(data.date)) return;
-        if (form.dur) {
-          const min = Hr.parseDuration(form.dur.value);
-          if (!min) { form.dur.setCustomValidity('Try 1:30, 1.5 or 45m (up to 24 hours).'); form.dur.reportValidity(); form.dur.oninput = () => form.dur.setCustomValidity(''); return; }
+        if (form.h) {
+          const min = Math.round((+form.h.value || 0) * 60 + (+form.m.value || 0));
+          if (!(min > 0 && min <= 24 * 60)) {
+            const err = sheet.querySelector('#dur-err'); err.hidden = false;
+            err.textContent = min > 0 ? 'That’s more than 24 hours.' : 'Enter the hours and minutes worked.';
+            return;
+          }
           data.minutes = min;
         }
         if (e) B.updateHours(S.gid, e.id, data);

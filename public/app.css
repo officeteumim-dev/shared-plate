@@ -525,3 +525,15 @@ section.lane .list + .cat-head { margin-top: 14px; }
 .add-time { justify-self: start; min-height: 44px; padding: 0 16px; }
 #times-row { display: grid; gap: 8px; }
 .count-of { font-weight: 700; }
+
+/* Log time: date on its own row, then hours and minutes as two number boxes with quick lengths. */
+.hrs-date { width: 100%; min-width: 0; }
+fieldset.hrs-dur-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.hrs-dur-field legend { padding: 0; margin-bottom: 6px; }
+.hrs-hm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hrs-hm label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius-row); padding: 0 14px; min-height: 56px; }
+.hrs-hm label:focus-within { border-color: var(--accent, #2f5fb3); }
+.hrs-hm input { border: 0; background: transparent; font: inherit; font-size: 22px; font-weight: 700; width: 100%; min-width: 0; padding: 0; outline: none; -moz-appearance: textfield; }
+.hrs-hm input::-webkit-outer-spin-button, .hrs-hm input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.hrs-hm span { color: var(--ink-2); }
+.hrs-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
